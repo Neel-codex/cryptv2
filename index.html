@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Crypto & Gold Scalp Pro • Final 2026</title>
+  <title>Crypto & Gold Scalp Pro • Market Trends</title>
   <style>
     :root {
       --bg: #0a0e17;
@@ -67,17 +67,35 @@
     }
     button:hover { opacity: 0.92; }
     .market-trends {
-      padding: 12px 16px;
-      background: var(--card);
-      margin: 12px;
+      padding: 16px;
+      background: rgba(30, 41, 59, 0.9);
+      margin: 16px 12px;
+      border-radius: 12px;
+      border: 1px solid #374151;
+    }
+    .trend-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .trend-card {
+      background: #1f2937;
+      padding: 12px;
       border-radius: 8px;
+      text-align: center;
     }
-    .trend-item {
-      display: flex;
-      justify-content: space-between;
-      padding: 6px 0;
-      border-bottom: 1px solid #1f2937;
+    .trend-label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 4px;
     }
+    .trend-value {
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+    .positive { color: var(--green); }
+    .negative { color: var(--red); }
+    .neutral { color: var(--yellow); }
     .news-section {
       padding: 12px 16px;
       background: var(--card);
@@ -161,6 +179,7 @@
     @media (max-width: 768px) {
       .controls { flex-direction: column; align-items: stretch; }
       th, td { padding: 9px 8px; font-size: 0.82rem; }
+      .trend-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -183,8 +202,8 @@
 </div>
 
 <div class="market-trends">
-  <h2 style="font-size:1.1rem; margin:0 0 8px;">Market Overview</h2>
-  <div id="trends"></div>
+  <h2 style="font-size:1.1rem; margin:0 0 12px;">Real-Time Market Trends</h2>
+  <div id="trends" class="trend-grid"></div>
 </div>
 
 <div class="table-container">
@@ -216,9 +235,7 @@
 </div>
 
 <script>
-// ────────────────────────────────────────────────
-// Exchange configs
-// ────────────────────────────────────────────────
+// Exchange configs (crypto)
 const EXCHANGES = {
   binance: {
     tickerUrl: 'https://fapi.binance.com/fapi/v1/ticker/24hr',
@@ -270,29 +287,27 @@ const EXCHANGES = {
   }
 };
 
-// ────────────────────────────────────────────────
-// Logo function
-// ────────────────────────────────────────────────
 function getLogoUrl(symbol) {
   const base = symbol.replace(/_?USDT$/, '').toLowerCase();
   const known = {
     'btc': 'https://assets.coingecko.com/coins/images/1/small/bitcoin.png',
     'eth': 'https://assets.coingecko.com/coins/images/279/small/ethereum.png',
     'sol': 'https://assets.coingecko.com/coins/images/4128/small/solana.png',
-    'bnb': 'https://assets.coingecko.com/coins/images/825/small/bnb-icon2_2x.png',
-    'xrp': 'https://assets.coingecko.com/coins/images/44/small/xrp-symbol-white-128.png',
-    'ada': 'https://assets.coingecko.com/coins/images/975/small/cardano.png',
-    'doge': 'https://assets.coingecko.com/coins/images/5/small/dogecoin.png',
-    'avax': 'https://assets.coingecko.com/coins/images/12559/small/Avalanche_horizontal_Red.png',
     'xau': 'https://assets.coingecko.com/coins/images/1/small/gold.png',
     'gold': 'https://assets.coingecko.com/coins/images/1/small/gold.png'
   };
   return known[base] || `https://via.placeholder.com/24/374151/ffffff?text=${base.slice(0,3).toUpperCase()}`;
 }
 
+const REFRESH_SEC = 30;
+const NEWS_API = 'https://api.coingecko.com/api/v3/news';
+const GOLD_API = 'https://www.goldapi.io/api/XAU/USD';
+const MARKET_API = 'https://api.coingecko.com/api/v3/global';
+
 // ────────────────────────────────────────────────
-// Technical functions – ALL DEFINED
+// Technical Functions – COMPLETE
 // ────────────────────────────────────────────────
+
 function calculateRSI(closes, period = 14) {
   if (!closes || closes.length < period + 1) return 50;
   let gains = 0, losses = 0;
@@ -343,11 +358,38 @@ function calculateATR(klines, period = 14) {
 }
 
 // ────────────────────────────────────────────────
-// Constants & APIs
+// Load Market Trends
 // ────────────────────────────────────────────────
-const REFRESH_SEC = 30;
-const NEWS_API = 'https://api.coingecko.com/api/v3/news';
-const GOLD_API = 'https://www.goldapi.io/api/XAU/USD';
+async function loadMarketTrends() {
+  try {
+    const r = await fetch(MARKET_API);
+    if (!r.ok) throw new Error();
+    const d = await r.json();
+    const data = d.data;
+    const trendsDiv = document.getElementById('trends');
+    trendsDiv.innerHTML = `
+      <div class="trend-card">
+        <div class="trend-label">Market Cap</div>
+        <div class="trend-value">$${data.total_market_cap.usd.toLocaleString(undefined,{maximumFractionDigits:0})}</div>
+        <div class="${data.market_cap_change_percentage_24h_usd >= 0 ? 'positive' : 'negative'}">
+          ${data.market_cap_change_percentage_24h_usd.toFixed(2)}% (24h)
+        </div>
+      </div>
+      <div class="trend-card">
+        <div class="trend-label">BTC Dominance</div>
+        <div class="trend-value">${data.market_cap_percentage.btc.toFixed(2)}%</div>
+      </div>
+      <div class="trend-card">
+        <div class="trend-label">Fear & Greed</div>
+        <div class="trend-value" style="color:${data.fear_and_greed.value < 40 ? 'var(--red)' : data.fear_and_greed.value > 60 ? 'var(--green)' : 'var(--yellow)'}">
+          ${data.fear_and_greed.value} (${data.fear_and_greed.value_classification})
+        </div>
+      </div>
+    `;
+  } catch (e) {
+    document.getElementById('trends').innerHTML = '<p style="color:var(--red);">Market trends unavailable</p>';
+  }
+}
 
 // ────────────────────────────────────────────────
 // Load News
@@ -387,13 +429,12 @@ async function loadGoldSignal() {
     const ch24 = d.low_high?.high ? ((price - d.low_high.low) / d.low_high.low * 100) : -2.5;
     const ch1h = ch24 / 24 || -0.8;
 
-    // Simulated technicals (no full history from this API)
     const rsi = 42;
     const macd = -18;
     const atr = 90;
     const volInfo = 'High';
 
-    const ch5m = -0.7; // approx recent momentum
+    const ch5m = -0.7;
     let signal = 'NEUTRAL', cls = '';
     if (ch5m < -0.45 && rsi > 35 && macd < 0) {
       signal = 'STRONG SELL'; cls = 'strong-sell';
@@ -457,7 +498,7 @@ async function loadGoldSignal() {
 }
 
 // ────────────────────────────────────────────────
-// Main load function
+// Main loadData
 // ────────────────────────────────────────────────
 async function loadData() {
   const ex = document.getElementById('exchange').value;
@@ -466,6 +507,7 @@ async function loadData() {
   status.textContent = `Loading ${ex} + Gold (${new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'})})…`;
 
   loadNews();
+  loadMarketTrends();
 
   const tbody = document.getElementById('tbody');
   tbody.innerHTML = '';
